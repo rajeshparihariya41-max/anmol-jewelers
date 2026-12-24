@@ -508,11 +508,8 @@
         const favorites = new Set();
         const purityOptions = [
           { label: '22K • 916', purity: 916, key: 'goldRate' },
-          { label: '24K • 999', purity: 999, key: 'goldRate999' },
-          { label: '20K • 833', purity: 833, key: 'gold20k' },
-          { label: '18K • 750', purity: 750, key: 'gold18k' },
-          { label: '85% • 850', purity: 850, key: null },
-          { label: '75% • 750', purity: 750, key: 'gold18k' },
+          { label: '85%', purity: 850, key: null },
+          { label: '18K • 75%', purity: 750, key: 'gold18k' },
         ];
         const $ = (id) => document.getElementById(id);
         const money = (value) => `₹${Math.round(Number(value) || 0).toLocaleString('en-IN')}`;
@@ -1068,5 +1065,114 @@
         document.addEventListener('visibilitychange', refreshLiveCatalog);
       })();
     </script>
-  </body>
+  
+<style>
+.real-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
+</style>
+<script>
+(function(){
+ var wa='<svg class="real-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(3.2 3.2) scale(.733)" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>';
+ var ig='<svg class="real-icon" viewBox="0 0 24 24"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#F58529"/><stop offset=".5" stop-color="#DD2A7B"/><stop offset="1" stop-color="#8134AF"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#igg)"/><g fill="none" stroke="#fff" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="4"/><circle cx="12" cy="12" r="3.4"/></g><circle cx="17" cy="7" r="1.2" fill="#fff"/></svg>';
+ document.querySelectorAll('#footer-wa .action-label,#old-gold-button .action-label').forEach(function(el){
+   el.innerHTML=wa+el.textContent.trim();});
+ var d=document.getElementById('detail-wa');
+ if(d)d.innerHTML=wa+'<span>Enquire on WhatsApp</span>';
+ var f=document.querySelector('#footer-ig .action-label');
+ if(f)f.innerHTML=ig+f.textContent.trim();
+ var top=document.getElementById('instagram-button');
+ if(top)top.innerHTML=ig.replace('real-icon','real-icon" style="margin:0;width:24px;height:24px');
+})();
+</script>
+
+<style>
+.wish-top{position:relative;width:40px;height:40px;border-radius:50%;border:1px solid #e7e0d0;background:#fff;font-size:17px;line-height:1;color:#999;display:grid;place-items:center}
+.wish-top.on{color:#c0392b;border-color:#c0392b}
+.wish-top b{position:absolute;top:-5px;right:-5px;background:#c0392b;color:#fff;font-size:10px;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+.heart{width:28px!important;height:28px!important;min-width:28px;min-height:28px;padding:0!important;line-height:1!important;font-size:15px!important;aspect-ratio:1}
+.heart.favorited{color:#c0392b!important}
+.live-strip{margin:8px 12px 0;background:var(--primary-strong,#123f36);color:#fff;border-radius:99px;padding:6px 14px;display:flex;gap:14px;align-items:center;overflow-x:auto;white-space:nowrap;font-size:11px;scrollbar-width:none}
+.live-strip::-webkit-scrollbar{display:none}
+.live-strip b{color:#f0d48a}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#ff3b30;display:inline-block;margin-right:5px;animation:liveblink 1s infinite}
+@keyframes liveblink{50%{opacity:.2}}
+</style>
+<script>
+(function(){
+ // LIVE rate strip
+ var strip=document.createElement('div');strip.className='live-strip';
+ strip.innerHTML='<span><span class="live-dot"></span>LIVE</span>';
+ document.querySelector('.topbar').after(strip);
+ function money(n){return n>0?'₹'+Math.round(n).toLocaleString('en-IN'):''}
+ function loadRates(){fetch('/api/live-catalog?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json()}).then(function(p){
+  var c=p.catalog||p.data||p,r=c.metalRates||{};
+  function s(l,v){return v>0?'<span>'+l+' <b>'+money(v)+'</b></span>':''}
+  strip.innerHTML='<span><span class="live-dot"></span>LIVE</span>'+s('24K',r.goldRate999)+s('22K',r.goldRate)+s('18K',r.gold18k)+s('Silver 999',r.silverRate999);
+ }).catch(function(){});}
+ loadRates();setInterval(loadRates,60000);
+ // Wishlist folder: top icon + save in phone
+ var KEY='anmol-wishlist-v1',wish=[];
+ try{wish=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
+ var btn=document.createElement('button');btn.className='wish-top';btn.type='button';
+ btn.setAttribute('aria-label','Wishlist');
+ btn.innerHTML='♡<b hidden>0</b>';
+ document.querySelector('.top-actions').prepend(btn);
+ var wishOn=false;
+ function name(card){var n=card.querySelector('.item-name');return n?n.textContent.trim():''}
+ function paint(){
+  var b=btn.querySelector('b');b.textContent=wish.length;b.hidden=!wish.length;
+  btn.classList.toggle('on',wishOn);
+  btn.firstChild.textContent=wishOn?'♥':'♡';
+  document.querySelectorAll('.card').forEach(function(card){
+   var h=card.querySelector('.heart'),on=wish.indexOf(name(card))>-1;
+   if(h){h.textContent=on?'♥':'♡';h.classList.toggle('favorited',on);}
+   card.style.display=(!wishOn||on)?'':'none';
+  });
+ }
+ btn.onclick=function(){wishOn=!wishOn;paint();
+  if(wishOn)document.getElementById('products').scrollIntoView({behavior:'smooth'});};
+ document.addEventListener('click',function(e){
+  var h=e.target.closest&&e.target.closest('.heart');if(!h)return;
+  var card=h.closest('.card'),n=name(card),i=wish.indexOf(n);
+  if(i>-1)wish.splice(i,1);else wish.push(n);
+  try{localStorage.setItem(KEY,JSON.stringify(wish))}catch(err){}
+  setTimeout(paint,60);
+ },true);
+ new MutationObserver(function(){paint()}).observe(document.getElementById('products'),{childList:true});
+ paint();
+})();
+</script>
+
+<style>
+.modal{padding:0!important;background:#fff!important}
+.modal-sheet{width:100%!important;max-width:760px!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;overflow-y:auto;position:relative;margin:auto}
+.handle{display:none!important}
+.detail-image{width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:1/1;border-radius:0!important;margin:0!important}
+.detail-image img{width:100%!important;height:100%!important;object-fit:cover!important}
+#close-modal{position:absolute;top:14px;left:14px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:22px;line-height:1;z-index:6;padding:0;display:grid;place-items:center}
+.detail-count{position:absolute;top:22px;right:14px;background:rgba(0,0,0,.55);color:#fff;border-radius:99px;padding:3px 11px;font-size:12px;z-index:6}
+</style>
+<script>
+(function(){
+ var close=document.getElementById('close-modal');
+ if(close)close.textContent='←';
+ var sheet=document.querySelector('.modal-sheet');
+ var count=document.createElement('div');count.className='detail-count';
+ sheet.appendChild(count);
+ function cards(){return Array.prototype.filter.call(document.querySelectorAll('.card'),function(c){return c.style.display!=='none'})}
+ function cur(){var t=document.getElementById('detail-title').textContent.trim();
+  return cards().findIndex(function(c){var n=c.querySelector('.item-name');return n&&n.textContent.trim()===t})}
+ function paint(){var i=cur();count.textContent=(i+1)+'/'+cards().length}
+ new MutationObserver(paint).observe(document.getElementById('detail-title'),{childList:true});
+ function go(dir){var i=cur(),list=cards(),n=i+dir;
+  if(n>=0&&n<list.length){list[n].click();sheet.scrollTop=0;setTimeout(paint,50)}}
+ var img=document.getElementById('detail-image'),sx=0,sy=0;
+ img.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+ img.addEventListener('touchend',function(e){
+  var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;
+  if(Math.abs(dx)>45&&Math.abs(dx)>=Math.abs(dy))go(dx<0?1:-1);
+  else if(Math.abs(dy)>45)go(dy<0?1:-1);
+ },{passive:true});
+})();
+</script>
+</body>
 </html>

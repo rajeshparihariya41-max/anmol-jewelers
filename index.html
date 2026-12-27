@@ -360,6 +360,7 @@
         .hero-badge { width: 76px; height: 76px; flex-basis: 76px; font-size: 10px; }
       }
     </style>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   </head>
   <body>
     <main class="page">
@@ -524,7 +525,7 @@
           const number = Number(value);
           return Number.isFinite(number) && number > 0 ? `${number.toFixed(2)}g` : '';
         };
-        const escapeText = (value) => String(value ?? '');
+        const escapeText = (value) => String(value ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const phoneDigits = (value) => {
           const digits = String(value || '').replace(/\D/g, '');
           return digits.length === 10 ? `91${digits}` : digits;
@@ -654,7 +655,7 @@
           var active = banners.filter(function(b){ var hasImg = b.imageUri || b.imageUrl || b.image || b.photoUrl || b.url || b.imageURL || b.photoUri; return b.active !== false && hasImg; });
           var slides = active.length ? active.map(function(b){ return { image: b.imageUri || b.imageUrl || b.image || b.photoUrl || b.url || b.imageURL || b.photoUri || '' }; }) : [{ image: '' }];
           track.innerHTML=''; dots.innerHTML='';
-          var cur=0, timer=null;
+          var cur=0; clearInterval(window.heroTimer);
           function getW(){ return hero.clientWidth || hero.getBoundingClientRect().width || window.innerWidth; }
           function goTo(i){
             var t=track.children.length; if(!t) return;
@@ -663,8 +664,8 @@
             track.style.transform='translateX(-'+(cur*w)+'px)';
             var ds=dots.children; for(var d=0;d<ds.length;d++) ds[d].classList.toggle('active', d===cur);
           }
-          function stop(){ if(timer){ clearInterval(timer); timer=null; } }
-          function start(){ stop(); if(track.children.length>1) timer=setInterval(function(){ goTo(cur+1); },3500); }
+          function stop(){ clearInterval(window.heroTimer); }
+          function start(){ stop(); if(track.children.length>1) window.heroTimer=setInterval(function(){ goTo(cur+1); },3500); }
           slides.forEach(function(s,i){
             var sl=document.createElement('div'); sl.className='hero-slide';
             if(s.image){ var im=document.createElement('img'); im.src=s.image; im.alt='Banner'; im.loading='eager'; im.decoding='async'; im.onerror=function(){ showDefault(sl); }; sl.appendChild(im); } else { showDefault(sl); }
@@ -789,7 +790,8 @@
             const ask = document.createElement('button');
             ask.className = 'ask';
             ask.type = 'button';
-            ask.innerHTML = `<svg class="ui-icon button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.1A8 8 0 1 1 20 11.5Z"></path><path d="M9 8.5c.3 1.5 1.3 3 2.8 4s2.7 1.2 3.7.7l.8-1.1-2-1.1-.8.8c-.6-.2-1.5-1-1.8-1.6l.6-.8-1.1-1.9-1.2.4Z"></path></svg><span>WhatsApp enquiry</span>`;
+            ask.innerHTML = '<i class="fa-brands fa-whatsapp" aria-hidden="true"></i>';
+            ask.setAttribute('aria-label', 'Enquire on WhatsApp');
             // NEW: Detailed WhatsApp with unique ID, weight, purity, price
             function buildWhatsAppMsg(it) {
               const shortId = (it.id || '').toString().slice(-6).toUpperCase() || Math.random().toString(36).slice(2,8).toUpperCase();
@@ -1025,7 +1027,7 @@
           }
           if (selectedItem) {
             const refreshedItem = (catalog.items || []).find((item) => item.id === selectedItem.id);
-            if (refreshedItem) openDetail(refreshedItem);
+            if (refreshedItem) { if (JSON.stringify(refreshedItem) !== JSON.stringify(selectedItem)) openDetail(refreshedItem); }
             else {
               selectedItem = null;
               $('modal').classList.remove('open');
@@ -1061,8 +1063,11 @@
           window.open(waShareUrl, '_blank', 'noopener,noreferrer');
         };
         $('footer-wa').onclick = () => openWhatsApp(`Hello ${catalog.shopName || DEFAULT_SHOP}, I saw your jewellery catalogue.`);
-        $('close-modal').onclick = () => $('modal').classList.remove('open');
-        $('modal').onclick = (event) => { if (event.target === $('modal')) $('modal').classList.remove('open'); };
+        const hideDetail = () => { selectedItem = null; $('modal').classList.remove('open'); };
+        const closeDetail = () => { hideDetail(); if (history.state && history.state.modal === 'detail') history.back(); };
+        window.addEventListener('popstate', hideDetail);
+        $('close-modal').onclick = closeDetail;
+        $('modal').onclick = (event) => { if (event.target === $('modal')) closeDetail(); };
         loadCatalog();
         const refreshLiveCatalog = () => {
           if (!document.hidden) void loadCatalog(true);
@@ -1073,21 +1078,16 @@
       })();
     </script>
   
-<style>
-.real-icon{width:20px;height:20px;vertical-align:-4px;margin-right:6px}
-</style>
 <script>
 (function(){
- var wa='<svg class="real-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(3.2 3.2) scale(.733)" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.2 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.4 1.8 2.2 1.2 1.1 2.3 1.5 2.6 1.6.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2.1 1c.3.2.5.3.6.4 0 .1 0 .7-.2 1.3Z"/></svg>';
- var ig='<svg class="real-icon" viewBox="0 0 24 24"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#F58529"/><stop offset=".5" stop-color="#DD2A7B"/><stop offset="1" stop-color="#8134AF"/></linearGradient></defs><rect width="24" height="24" rx="6" fill="url(#igg)"/><g fill="none" stroke="#fff" stroke-width="1.8"><rect x="5" y="5" width="14" height="14" rx="4"/><circle cx="12" cy="12" r="3.4"/></g><circle cx="17" cy="7" r="1.2" fill="#fff"/></svg>';
- document.querySelectorAll('#footer-wa .action-label,#old-gold-button .action-label').forEach(function(el){
-   el.innerHTML=wa+el.textContent.trim();});
- var d=document.getElementById('detail-wa');
- if(d)d.innerHTML=wa+'<span>Enquire on WhatsApp</span>';
- var f=document.querySelector('#footer-ig .action-label');
- if(f)f.innerHTML=ig+f.textContent.trim();
- var top=document.getElementById('instagram-button');
- if(top)top.innerHTML=ig.replace('real-icon','real-icon" style="margin:0;width:24px;height:24px');
+ var wa='<i class="fa-brands fa-whatsapp" aria-hidden="true"></i>',ig='<i class="fa-brands fa-instagram" aria-hidden="true"></i>';
+ function set(id,html,label){var e=document.getElementById(id);if(e){e.innerHTML=html;e.setAttribute('aria-label',label)}}
+ set('detail-wa',wa,'Enquire on WhatsApp');
+ set('footer-wa',wa,'WhatsApp');
+ set('footer-ig',ig,'Instagram');
+ set('instagram-button',ig,'Open Instagram');
+ var o=document.querySelector('#old-gold-button .action-label');
+ if(o)o.innerHTML=wa+'Get price on WhatsApp';
 })();
 </script>
 
@@ -1256,6 +1256,37 @@
 .live-strip{background:#ddefe5!important;color:#1e4b43!important;border:1px solid #c3ddd2!important}
 .live-strip b{color:#1e4b43!important}
 .live-strip .live-dot{background:#c0392b!important}
+</style>
+<style>
+body .card button.ask,body #detail-wa,body #footer-wa,body #footer-ig,body #instagram-button{width:52px!important;height:52px!important;min-width:52px!important;max-width:52px!important;padding:0!important;border-radius:50%!important;border:2px solid #fff!important;box-shadow:0 0 0 1.5px #c4a15a;color:#fff!important;display:flex!important;align-items:center;justify-content:center;line-height:1;flex:0 0 auto}
+body .card button.ask,body #detail-wa,body #footer-wa{background:#25D366!important}
+body #footer-ig,body #instagram-button{background:radial-gradient(circle at 30% 107%,#fdf497 0 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)!important}
+body #footer-ig[hidden],body #instagram-button[hidden]{display:none!important}
+body .card button.ask i,body #detail-wa i,body #footer-wa i,body #footer-ig i{font-size:32px}
+body .card button.ask{margin:8px auto 4px!important}
+body #detail-wa{margin:14px auto!important}
+body #instagram-button{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important}
+#instagram-button i{font-size:23px}
+.footer-actions{gap:30px;padding-bottom:22px}
+#footer-wa,#footer-ig{position:relative}
+#footer-wa::after,#footer-ig::after{content:attr(aria-label);position:absolute;top:56px;font:12px system-ui;color:var(--muted)}
+#old-gold-button{width:auto!important;max-width:100%!important;min-height:48px}
+#old-gold-button i{font-size:24px;margin-right:8px;vertical-align:-4px}
+.image-frame{height:auto!important;aspect-ratio:1/1}
+.item-category{font-size:10px}
+.item-name{font-size:13px;max-height:32px}
+.item-meta{font-size:11px}
+.item-price .discounted{font-size:14px}
+.item-price .original,.item-price small{font-size:11px}
+.weight-input{font-size:16px}
+.modal-sheet .detail-title{white-space:normal}
+@media (max-width:480px){
+.topbar{padding-left:12px;padding-right:12px;gap:8px}
+.brand-mark{width:42px;margin-right:6px}
+.shop-name{font-size:13px;letter-spacing:.8px}
+.top-actions{gap:6px}
+.top-actions button{width:36px!important;height:36px!important;min-width:36px!important}
+}
 </style>
 </body>
 </html>

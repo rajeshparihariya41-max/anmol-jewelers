@@ -8,7 +8,7 @@
       name="description"
       content="Explore the Anmol Jewelers jewellery catalogue, today’s rates and the old gold value calculator."
     />
-    <meta name="theme-color" content="#1e4b43" />
+    <meta name="theme-color" content="#ffffff" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
@@ -1086,6 +1086,9 @@
  set('footer-wa',wa,'WhatsApp');
  set('footer-ig',ig,'Instagram');
  set('instagram-button',ig,'Open Instagram');
+ var h=document.createElement('button');h.type='button';h.id='header-wa';h.innerHTML=wa;h.setAttribute('aria-label','WhatsApp');
+ h.onclick=function(){document.getElementById('footer-wa').click()};
+ var t=document.getElementById('instagram-button');t.parentNode.insertBefore(h,t);
  var o=document.querySelector('#old-gold-button .action-label');
  if(o)o.innerHTML=wa+'Get price on WhatsApp';
 })();
@@ -1258,18 +1261,15 @@
 .live-strip .live-dot{background:#c0392b!important}
 </style>
 <style>
-body .card button.ask,body #detail-wa,body #footer-wa,body #footer-ig,body #instagram-button{width:52px!important;height:52px!important;min-width:52px!important;max-width:52px!important;padding:0!important;border-radius:50%!important;border:2px solid #fff!important;box-shadow:0 0 0 1.5px #c4a15a;color:#fff!important;display:flex!important;align-items:center;justify-content:center;line-height:1;flex:0 0 auto}
-body .card button.ask,body #detail-wa,body #footer-wa{background:#25D366!important}
-body #footer-ig,body #instagram-button{background:radial-gradient(circle at 30% 107%,#fdf497 0 5%,#fd5949 45%,#d6249f 60%,#285AEB 90%)!important}
-body #footer-ig[hidden],body #instagram-button[hidden]{display:none!important}
-body .card button.ask i,body #detail-wa i,body #footer-wa i,body #footer-ig i{font-size:32px}
-body .card button.ask{margin:8px auto 4px!important}
-body #detail-wa{margin:14px auto!important}
-body #instagram-button{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important}
-#instagram-button i{font-size:23px}
-.footer-actions{gap:30px;padding-bottom:22px}
-#footer-wa,#footer-ig{position:relative}
-#footer-wa::after,#footer-ig::after{content:attr(aria-label);position:absolute;top:56px;font:12px system-ui;color:var(--muted)}
+body .card button.ask,body #detail-wa{width:130px!important;max-width:100%!important;height:30px!important;min-height:0!important;padding:0!important;margin:6px auto 2px!important;border:0!important;border-radius:99px!important;background:#25D366!important;color:#fff!important;display:flex!important;align-items:center;justify-content:center;gap:6px;font-size:12px!important;font-weight:600;box-shadow:none}
+body .card button.ask::after{content:'WhatsApp'}
+body .card button.ask i,body #detail-wa i{font-size:17px}
+body #detail-wa{width:220px!important;height:40px!important;margin:14px auto!important;font-size:13px!important}
+body #header-wa,body #instagram-button,body #footer-wa,body #footer-ig{width:34px!important;height:34px!important;min-width:0!important;max-width:34px!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none;display:flex!important;align-items:center;justify-content:center;line-height:1}
+body #instagram-button[hidden],body #footer-ig[hidden]{display:none!important}
+#header-wa i,#footer-wa i{color:#25D366;font-size:28px}
+#instagram-button i,#footer-ig i{font-size:28px;background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);-webkit-background-clip:text;background-clip:text;color:transparent}
+.footer-actions{gap:24px}
 #old-gold-button{width:auto!important;max-width:100%!important;min-height:48px}
 #old-gold-button i{font-size:24px;margin-right:8px;vertical-align:-4px}
 .image-frame{height:auto!important;aspect-ratio:1/1}
@@ -1285,8 +1285,18 @@ body #instagram-button{width:38px!important;height:38px!important;min-width:38px
 .brand-mark{width:42px;margin-right:6px}
 .shop-name{font-size:13px;letter-spacing:.8px}
 .top-actions{gap:6px}
-.top-actions button{width:36px!important;height:36px!important;min-width:36px!important}
+.top-actions{gap:4px!important}
+.top-actions button:not(#header-wa):not(#instagram-button){width:34px!important;height:34px!important;min-width:34px!important}
+body #header-wa,body #instagram-button{width:30px!important;max-width:30px!important}
 }
+</style>
+<style>
+:root{--background:#fff;--card:#fff;--mint:#f5f6f7;--mint-deep:#eef0f1;--border:#e6e8ea;--shadow:0 8px 24px rgba(0,0,0,.05)}
+html,body{background:#fff!important}
+.live-strip{background:#f5f6f7!important;border-color:#e6e8ea!important}
+.hero,.hero-slide,.hero-slide img,.detail-thumb-button{background:#f5f6f7}
+.hero,.card,.detail-thumb-button{border-color:#e6e8ea}
+.card{background:#fafbfb}
 </style>
 </body>
 </html>

@@ -563,6 +563,10 @@
           const category = (catalog.categories || []).find((entry) => itemMatchesCategory(item, entry));
           return category?.name || item.categoryName || item.category || 'Jewellery';
         };
+        const isFixedPrice = (item) => item.metalType === 'others' || !item.purity || item.priceType === 'piece' || item.priceType === 'pair';
+        const unitLabel = (item) => item.priceType === 'pair' ? '/pair' : '/piece';
+        const diamondText = (item) => item.metalType === 'diamond' ? [item.diamondClarity || 'VVS1', Number(item.diamondCent||0) > 0 ? Number(item.diamondCent) + ' cent' : ''].filter(Boolean).join(' · ') : '';
+        const purityText = (item) => ({'22K':'91.6%','20K':'83.3%','18K':'75%','24K':'99.9%'}[item.purity] || item.purity || '');
         const getItemRate = (item) => {
           const rates = catalog.metalRates || {};
           const purity = String(item.purity || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -571,7 +575,7 @@
             '22K': 'goldRate', '916': 'goldRate', '22K916': 'goldRate',
             '20K': 'gold20k', '833': 'gold20k', '20K833': 'gold20k',
             '18K': 'gold18k', '750': 'gold18k', '18K750': 'gold18k',
-            '999SILVER': 'silverRate999', '925SILVER': 'silverRate',
+            '999SILVER': 'silverRate999', '925SILVER': 'silverRate', '92.5': 'silverRate', '92.5ANTIQUE': 'silverRate', '80HALLMARK': 'silverPlain',
             'PLAINSILVER': 'silverPlain',
           }[purity];
           const manualRate = Number(item.manualRate || 0);
@@ -589,9 +593,12 @@
           const wastage = Number(item.wastagePercent || 0);
           const makingAmt = Number(item.makingChargeAmount ?? item.makingChargePercent ?? 0); // Amount in ₹
           let base = 0;
-          if (rate > 0 && net > 0) {
+          if (isFixedPrice(item) && Number(item.unitPrice || 0) > 0) {
+            base = Number(item.unitPrice);
+          } else if (rate > 0 && net > 0) {
             base = net * rate;
             base = base + base * (wastage / 100) + makingAmt;
+            if (item.metalType === 'diamond') base += Number(item.diamondAmount || 0);
           } else {
             base = Number(item.approxPrice) || 0;
           }
@@ -785,8 +792,8 @@
             const cardPrice = calculateItemValue(item);
             const cardPriceMarkup = cardPrice.hasDiscount
               ? `<span class="original">${money(cardPrice.original)}</span><span class="discounted">${money(cardPrice.discounted)}</span><small>${Number(item.discountPercent || 0) > 0 ? `${Number(item.discountPercent)}% off` : 'Offer price'}</small>`
-              : `<span class="discounted">${money(cardPrice.discounted)}</span><small>approx.</small>`;
-            body.innerHTML = `<div class="item-category">${escapeText(categoryName(item))}</div><div class="item-name">${escapeText(item.name || 'Jewellery item')}</div><div class="item-meta">${escapeText([weight(item.netWeight ?? item.weight), item.purity].filter(Boolean).join(' · '))}</div><div class="item-price">${cardPriceMarkup}</div>`;
+              : `<span class="discounted">${money(cardPrice.discounted)}</span><small>${isFixedPrice(item) && Number(item.unitPrice||0)>0 ? unitLabel(item) : 'approx.'}</small>`;
+            body.innerHTML = `<div class="item-category">${escapeText(categoryName(item))}</div><div class="item-name">${escapeText(item.name || 'Jewellery item')}</div><div class="item-meta">${escapeText([weight(item.netWeight ?? item.weight), purityText(item), diamondText(item)].filter(Boolean).join(' · '))}</div><div class="item-price">${cardPriceMarkup}</div>`;
             const ask = document.createElement('button');
             ask.className = 'ask';
             ask.type = 'button';
@@ -948,12 +955,14 @@
               : 'Special price';
             $('detail-value').innerHTML = `<span class="original">${money(dVal.original)}</span><span class="discounted">${money(dVal.discounted)}</span><span class="discount-note">${discountLabel}</span>`;
           } else {
-            $('detail-value').textContent = money(dVal.discounted);
+            $('detail-value').textContent = money(dVal.discounted) + (isFixedPrice(item) && Number(item.unitPrice||0)>0 ? ' ' + unitLabel(item) : '');
           }
           const rate = getItemRate(item);
           const detailRows = [];
-          if (item.purity) detailRows.push(['Purity', item.purity]);
-          if (rate > 0) detailRows.push(['Rate / gram', money(rate)]);
+          if (item.purity) detailRows.push(['Purity', purityText(item)]);
+          if (item.metalType === 'diamond') { detailRows.push(['Diamond', item.diamondClarity || 'VVS1']); if (Number(item.diamondCent||0)>0) detailRows.push(['Diamond weight', Number(item.diamondCent) + ' cent']); if (Number(item.diamondAmount||0)>0) detailRows.push(['Diamond price (fixed)', money(Number(item.diamondAmount))]); }
+          if (isFixedPrice(item) && Number(item.unitPrice||0)>0) detailRows.push(['Price', money(Number(item.unitPrice)) + ' ' + unitLabel(item)]);
+          else if (rate > 0) detailRows.push(['Rate / gram', money(rate)]);
           if (item.grossWeight) detailRows.push(['Gross weight', weight(item.grossWeight)]);
           if (item.netWeight ?? item.weight) detailRows.push(['Net weight', weight(item.netWeight ?? item.weight)]);
           const makingAmt = Number(item.makingChargeAmount ?? item.makingChargePercent ?? 0);
@@ -1297,43 +1306,6 @@ html,body{background:#fff!important}
 .hero,.hero-slide,.hero-slide img,.detail-thumb-button{background:#f5f6f7}
 .hero,.card,.detail-thumb-button{border-color:#e6e8ea}
 .card{background:#fafbfb}
-</style>
-
-<style>
-/* ===== LAPTOP ONLY (Preview 2 layout + Preview 3 popup) - mobile untouched ===== */
-@media (min-width:1024px){
- .page{max-width:1440px!important;padding:0 28px 56px}
- .topbar{padding:18px 4px 14px}
- /* Full-width banner */
- .hero{width:100%!important;max-height:430px!important;min-height:300px!important;margin:12px auto 14px!important;border-radius:18px}
- .hero-slide,.hero-slide img{height:100%}
- .live-strip{border-radius:12px}
- .category-row{justify-content:center;padding:18px 0 4px}
- .section-heading{padding-left:2px!important;padding-right:2px!important}
- /* 5 items per row, category-wise below */
- .grid{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:16px!important;padding:0!important}
- .card .item-name{font-size:14px!important}
- /* Center popup: photo left, detail right */
- .modal{padding:24px!important;background:rgba(20,28,26,.55)!important;align-items:center!important;justify-content:center!important}
- .modal-sheet{width:min(980px,94vw)!important;max-width:980px!important;height:auto!important;max-height:92vh!important;border-radius:20px!important;margin:auto!important;display:grid!important;grid-template-columns:1.05fr .95fr;column-gap:26px;padding:22px 26px 24px!important;position:relative;overflow-y:auto}
- .modal-sheet .handle{display:none!important}
- .detail-image{grid-column:1;grid-row:1/span 5;width:100%!important;height:auto!important;min-height:0!important;max-height:64vh!important;aspect-ratio:1/1;border-radius:16px!important;overflow:hidden;background:#f5f6f7!important}
- .detail-image img{width:100%!important;height:100%!important;object-fit:contain!important;background:#fff}
- .detail-thumbs{grid-column:1;grid-row:6;margin:12px 0 0!important;padding:0!important;justify-content:flex-start}
- .detail-thumb-button{width:64px!important;height:64px!important}
- .detail-category{grid-column:2;grid-row:1;margin:6px 44px 0 0!important;font-size:11px!important}
- .detail-title{grid-column:2;grid-row:2;margin:6px 44px 0 0!important;font-size:24px!important;line-height:1.25;white-space:normal!important}
- .detail-value{grid-column:2;grid-row:3;margin:14px 0 0!important}
- .detail-value .discounted{font-size:28px!important}
- .detail-grid{grid-column:2;grid-row:4;margin:16px 0 0!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
- .detail-cell{padding:10px 12px!important}
- .detail-cell small{font-size:10px!important}.detail-cell strong{font-size:13px!important}
- .detail-notes{grid-column:2;grid-row:5;margin:14px 0 0!important}
- body #detail-wa{grid-column:2;grid-row:6;width:100%!important;max-width:340px!important;height:46px!important;margin:18px 0 0!important;font-size:14px!important;align-self:start}
- #close-modal{position:absolute!important;top:14px;right:14px;width:38px!important;height:38px!important;margin:0!important;border-radius:50%!important;background:#111!important;color:#fff!important;z-index:7}
- #close-modal svg{width:20px;height:20px}
-}
-@media (min-width:1500px){.grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}}
 </style>
 </body>
 </html>

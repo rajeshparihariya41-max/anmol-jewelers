@@ -22,6 +22,7 @@
       content="Explore every detail before you visit us."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="/icon-192.png" />
     <style>
       :root {
         --background: #fbfdfc;
@@ -554,10 +555,8 @@
         const itemMatchesCategory = (item, category) => {
           const target = [category.id, category.name].map(normalizeCategory).filter(Boolean);
           const values = [item.categoryId, item.category, item.categoryName].map(normalizeCategory).filter(Boolean);
-          // FIXED: Check exact match OR partial includes for robustness
-          return values.some((value) => 
-            value && (target.includes(value) || target.some(t => value.includes(t) || t.includes(value)))
-          );
+          // Exact match only: 'ring' must not match 'earring'
+          return values.some((value) => value && target.includes(value));
         };
         const categoryName = (item) => {
           const category = (catalog.categories || []).find((entry) => itemMatchesCategory(item, entry));
@@ -591,7 +590,7 @@
           const rate = getItemRate(item);
           const net = Number(item.netWeight ?? item.weight ?? 0);
           const wastage = Number(item.wastagePercent || 0);
-          const makingAmt = Number(item.makingChargeAmount ?? item.makingChargePercent ?? 0); // Amount in ₹
+          const makingAmt = Number(item.makingChargeAmount || 0); // Amount in ₹
           let base = 0;
           if (isFixedPrice(item) && Number(item.unitPrice || 0) > 0) {
             base = Number(item.unitPrice);
@@ -602,16 +601,29 @@
           } else {
             base = Number(item.approxPrice) || 0;
           }
-          const discPct = Math.max(0, Math.min(100, Number(item.discountPercent || 0)));
+          const discPct = Math.max(0, Math.min(25, Number(item.discountPercent || 0))); // discount max 25%
           const discAmt = Number(item.discountAmount || 0);
           let discounted = base;
           if (discPct > 0) discounted = base * (1 - discPct / 100);
-          else if (discAmt > 0) discounted = base - discAmt;
+          else if (discAmt > 0) discounted = base - Math.min(discAmt, base * 0.25); // discount max 25%
           return { original: Math.round(base), discounted: Math.round(discounted), hasDiscount: discounted < base };
         };
         const calculateItemValueSimple = (item) => {
           const v = calculateItemValue(item);
           return typeof v === 'object' ? v.discounted : v;
+        };
+
+        const enquiryCode = (item) => {
+          const id = String(item.id || '').replace(/[^a-z0-9]/gi, '');
+          if (id) return id.slice(-6).toUpperCase();
+          let h = 0; const s = `${item.name || ''}|${item.netWeight ?? item.weight ?? ''}|${itemPhotos(item)[0] || ''}`;
+          for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) >>> 0;
+          return h.toString(36).slice(-6).toUpperCase().padStart(6, '0');
+        };
+        const enquiryMessage = (item) => {
+          const val = calculateItemValue(item);
+          const price = typeof val === 'object' ? val.discounted : val;
+          return `Namaste ${catalog.shopName || DEFAULT_SHOP}\nCode: ${enquiryCode(item)}\n${item.name || 'Jewellery'} | ${item.netWeight ?? item.weight ?? 0}g | ${item.purity || ''}\nPrice: ${money(price)}`;
         };
 
         function renderHeader() {
@@ -681,10 +693,15 @@
           });
           dots.hidden=slides.length<=1;
           // FIX: Handle resize - keep banner locked in place, no jumping
-          var resizeTimer=null;
-          window.addEventListener('resize', function(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(function(){ goTo(cur); }, 100); });
-          hero.addEventListener('touchstart', stop, {passive:true});
-          hero.addEventListener('touchend', start, {passive:true});
+          window.__heroGoCurrent = function(){ goTo(cur); };
+          window.__heroStop = stop; window.__heroStart = start;
+          if (!hero.dataset.listenersAdded) {
+            hero.dataset.listenersAdded = '1';
+            var resizeTimer=null;
+            window.addEventListener('resize', function(){ clearTimeout(resizeTimer); resizeTimer=setTimeout(function(){ if(window.__heroGoCurrent) window.__heroGoCurrent(); }, 100); });
+            hero.addEventListener('touchstart', function(){ if(window.__heroStop) window.__heroStop(); }, {passive:true});
+            hero.addEventListener('touchend', function(){ if(window.__heroStart) window.__heroStart(); }, {passive:true});
+          }
           // Initial position
           requestAnimationFrame(function(){ goTo(0); });
           start();
@@ -735,9 +752,9 @@
             if (items.length === 0 && allItems.length > 0) {
               const catNameLower = normalizeCategory(activeCategory.name);
               items = allItems.filter((it) => 
-                normalizeCategory(it.categoryId).includes(catNameLower) ||
-                normalizeCategory(it.categoryName).includes(catNameLower) ||
-                normalizeCategory(it.category).includes(catNameLower)
+                normalizeCategory(it.categoryId) === catNameLower ||
+                normalizeCategory(it.categoryName) === catNameLower ||
+                normalizeCategory(it.category) === catNameLower
               );
             }
           } else {
@@ -753,16 +770,19 @@
           items.forEach((item) => {
             const card = document.createElement('article');
             card.className = 'card';
+            // Unique per design: many items share same name/id, so name/id alone made every heart turn red together
+            const itemKey = `${item.id ?? ''}|${itemPhotos(item)[0] || item.name || ''}#${allItems.indexOf(item)}`;
+            card.dataset.wishKey = itemKey;
             const frame = document.createElement('div');
             frame.className = 'image-frame';
             const heart = document.createElement('button');
-            heart.className = `heart${favorites.has(item.id) ? ' favorited' : ''}`;
+            heart.className = `heart${favorites.has(itemKey) ? ' favorited' : ''}`;
             heart.type = 'button';
             heart.setAttribute('aria-label', 'Favourite');
-            heart.textContent = favorites.has(item.id) ? '♥' : '♡';
+            heart.textContent = favorites.has(itemKey) ? '♥' : '♡';
             heart.onclick = (event) => {
               event.stopPropagation();
-              favorites.has(item.id) ? favorites.delete(item.id) : favorites.add(item.id);
+              favorites.has(itemKey) ? favorites.delete(itemKey) : favorites.add(itemKey);
               renderProducts();
             };
             frame.append(heart);
@@ -791,7 +811,7 @@
             body.className = 'card-body';
             const cardPrice = calculateItemValue(item);
             const cardPriceMarkup = cardPrice.hasDiscount
-              ? `<span class="original">${money(cardPrice.original)}</span><span class="discounted">${money(cardPrice.discounted)}</span><small>${Number(item.discountPercent || 0) > 0 ? `${Number(item.discountPercent)}% off` : 'Offer price'}</small>`
+              ? `<span class="original">${money(cardPrice.original)}</span><span class="discounted">${money(cardPrice.discounted)}</span><small>${Number(item.discountPercent || 0) > 0 ? `${Math.min(25, Number(item.discountPercent))}% off` : 'Offer price'}</small>`
               : `<span class="discounted">${money(cardPrice.discounted)}</span><small>${isFixedPrice(item) && Number(item.unitPrice||0)>0 ? unitLabel(item) : 'approx.'}</small>`;
             body.innerHTML = `<div class="item-category">${escapeText(categoryName(item))}</div><div class="item-name">${escapeText(item.name || 'Jewellery item')}</div><div class="item-meta">${escapeText([weight(item.netWeight ?? item.weight), purityText(item), diamondText(item)].filter(Boolean).join(' · '))}</div><div class="item-price">${cardPriceMarkup}</div>`;
             const ask = document.createElement('button');
@@ -799,47 +819,10 @@
             ask.type = 'button';
             ask.innerHTML = '<i class="fa-brands fa-whatsapp" aria-hidden="true"></i>';
             ask.setAttribute('aria-label', 'Enquire on WhatsApp');
-            // NEW: Detailed WhatsApp with unique ID, weight, purity, price
-            function buildWhatsAppMsg(it) {
-              const shortId = (it.id || '').toString().slice(-6).toUpperCase() || Math.random().toString(36).slice(2,8).toUpperCase();
-              const netW = it.netWeight ?? it.weight ?? 0;
-              const grossW = it.grossWeight ?? '';
-              const purity = it.purity || '';
-              const rate = getItemRate(it);
-              const valObj = calculateItemValue(it);
-              const price = typeof valObj === 'object' ? valObj.discounted : valObj;
-              const priceTxt = money(price);
-              const cat = categoryName(it);
-              const photo = (itemPhotos(it)[0] || '');
-              const link = window.location.href.split('#')[0];
-              // Small compact message - easy to identify
-              return `*Enquiry: ${it.name || 'Jewellery'}*%0A` +
-                     `Code: ${shortId} | ID: ${(it.id||'').toString().slice(0,8)}%0A` +
-                     `Cat: ${cat}%0A` +
-                     `Wt: ${netW}g${grossW ? ' (Gross '+grossW+'g)' : ''} | Purity: ${purity}%0A` +
-                     `Rate: ${money(rate)}/g | Price: ${priceTxt}%0A` +
-                     (photo ? `Photo: ${photo}%0A` : '') +
-                     `Link: ${link}%0A%0A` +
-                     `Customer se baat karni hai is item ke baare me.`;
-            }
-            ask.onclick = (event) => {
-              event.stopPropagation();
-              const msg = decodeURIComponent(buildWhatsAppMsg(item).replace(/%0A/g, '\n')).replace(/\n/g, '\n'); // we will encode in openWhatsApp
-              // Build raw then encode
-              const raw = `Namaste ${catalog.shopName||DEFAULT_SHOP}%0AEnquiry: ${item.name||'Jewellery'}%0ACode: ${(item.id||'').toString().slice(-6).toUpperCase()}%0AItem ID: ${(item.id||'').toString().slice(0,8)}%0AWt: ${item.netWeight ?? item.weight ?? 0}g | Purity: ${item.purity||''}%0APrice: ${money(calculateItemValueSimple(item))}%0ALink: ${window.location.href}`;
-              // Use helper that builds clean hindi small message
-              const shortId = (item.id||'').toString().slice(-6).toUpperCase();
-              const net = item.netWeight ?? item.weight ?? 0;
-              const pur = item.purity||'';
-              const rate = getItemRate(item);
-              const prc = calculateItemValue(item);
-              const finalPrice = typeof prc === 'object' ? prc.discounted : prc;
-              const finalMsg = `Hi ${catalog.shopName||'Anmol'}%0A*${(item.name||'Jewellery').replace(/\*/g,'')}*%0ACode: ${shortId}%0AItem: ${(item.id||'').toString().slice(0,8)}%0AWt: ${net}g | Pur: ${pur}%0ARate: ${money(rate)}/g | Price: ${money(finalPrice)}%0ALink: ${window.location.href.split('#')[0]}`;
-              openWhatsApp(decodeURIComponent(finalMsg));
-            };
+            ask.onclick = (event) => { event.stopPropagation(); openWhatsApp(enquiryMessage(item)); };
             body.append(ask);
             card.append(body);
-            card.onclick = () => openDetail(item);
+            card.onclick = () => { window.__currentWishKey = itemKey; openDetail(item); };
             node.append(card);
           });
         }
@@ -863,7 +846,7 @@
 
         function renderCalculator() {
           const rates = catalog.metalRates || {};
-          const deduction = Number(catalog.oldGoldDeductionPercent) || 2;
+          const deduction = catalog.oldGoldDeductionPercent == null || isNaN(Number(catalog.oldGoldDeductionPercent)) ? 2 : Number(catalog.oldGoldDeductionPercent);
           const option = purityOptions.find((entry) => entry.label === activePurity) || purityOptions[0];
           const current = getRate(option);
           const oldRate = Math.round(current * (1 - deduction / 100));
@@ -951,7 +934,7 @@
           const dVal = typeof dPrice === 'object' ? dPrice : { original: dPrice, discounted: dPrice, hasDiscount: false };
           if (dVal.hasDiscount) {
             const discountLabel = Number(item.discountPercent || 0) > 0
-              ? `${Number(item.discountPercent)}% discount`
+              ? `${Math.min(25, Number(item.discountPercent))}% discount`
               : 'Special price';
             $('detail-value').innerHTML = `<span class="original">${money(dVal.original)}</span><span class="discounted">${money(dVal.discounted)}</span><span class="discount-note">${discountLabel}</span>`;
           } else {
@@ -965,7 +948,7 @@
           else if (rate > 0) detailRows.push(['Rate / gram', money(rate)]);
           if (item.grossWeight) detailRows.push(['Gross weight', weight(item.grossWeight)]);
           if (item.netWeight ?? item.weight) detailRows.push(['Net weight', weight(item.netWeight ?? item.weight)]);
-          const makingAmt = Number(item.makingChargeAmount ?? item.makingChargePercent ?? 0);
+          const makingAmt = Number(item.makingChargeAmount || 0);
           if (makingAmt > 0) detailRows.push(['Making', money(makingAmt)]);
           if (Number(item.wastagePercent || 0) > 0) detailRows.push(['Wastage', `${Number(item.wastagePercent || 0)}%`]);
           if (Number(item.discountPercent || 0) > 0) detailRows.push(['Discount', `${Number(item.discountPercent)}%`]);
@@ -982,19 +965,11 @@
           notes.textContent = item.notes || '';
           notes.hidden = !item.notes;
           $('modal').classList.add('open');
-          // Detail modal - same detailed format with weight purity price
-          $('detail-wa').onclick = () => {
-            const _rate = getItemRate(item);
-            const _val = calculateItemValue(item);
-            const _price = typeof _val === 'object' ? _val.discounted : _val;
-            const _code = (item.id||'').toString().slice(-6).toUpperCase();
-            const _photo = (itemPhotos(item)[0] || '');
-            const msg = `Hi ${catalog.shopName||'Anmol'}%0A*${item.name||'Jewellery'}*%0ACode: ${_code}%0AID: ${(item.id||'').toString().slice(0,8)}%0AWt: ${item.netWeight ?? item.weight ?? 0}g${item.grossWeight ? ' (Gross '+item.grossWeight+'g)' : ''} | Pur: ${item.purity||''}%0ARate: ${money(_rate)}/g | Price: ${money(_price)}%0A${_photo ? 'Photo: '+_photo+'%0A' : ''}Link: ${window.location.href.split('#')[0]}`;
-            openWhatsApp(decodeURIComponent(msg));
-          };
+          $('detail-wa').onclick = () => openWhatsApp(enquiryMessage(item));
         }
 
         let catalogRequestInFlight = false;
+        let lastCatalogSignature = '';
         async function loadCatalog(silent = false) {
           if (catalogRequestInFlight) return;
           catalogRequestInFlight = true;
@@ -1042,20 +1017,20 @@
               $('modal').classList.remove('open');
             }
           }
-          renderHeader();
-          renderBanners();
-          renderCategories();
-          renderProducts();
-          renderCalculator();
+          const signature = JSON.stringify(catalog);
+          if (signature !== lastCatalogSignature) {
+            lastCatalogSignature = signature;
+            renderHeader(); renderBanners(); renderCategories(); renderProducts(); renderCalculator();
+          }
         }
 
         $('weight').addEventListener('input', () => {
           const option = purityOptions.find((entry) => entry.label === activePurity) || purityOptions[0];
-          updateEstimate(Math.round(getRate(option) * (1 - (Number(catalog.oldGoldDeductionPercent) || 2) / 100)));
+          updateEstimate(Math.round(getRate(option) * (1 - (catalog.oldGoldDeductionPercent == null || isNaN(Number(catalog.oldGoldDeductionPercent)) ? 2 : Number(catalog.oldGoldDeductionPercent)) / 100)));
         });
         $('share-button').onclick = async () => {
           // WORKING share link - customer can forward on WhatsApp and it will open
-          const catalogueUrl = window.location.href;
+          const catalogueUrl = window.location.href.split('#')[0];
           const shop = catalog.shopName || 'Anmol Jewelers';
           const shareText = `${shop} Jewellery Catalogue\n\nLatest collection dekhiye:\n${catalogueUrl}\n\n📍 #172 Nelagadaran halli Nagasandra post Bangalore 560073\n📞 9480405764\n📸 https://www.instagram.com/anmol_jeweler?cplk=ZThxazRuYWMybWYz`;
           const waShareUrl = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
@@ -1127,16 +1102,16 @@
   function s(l,v){return v>0?'<span>'+l+' <b>'+money(v)+'</b></span>':''}
   strip.innerHTML='<span><span class="live-dot"></span>LIVE</span>'+s('24K',r.goldRate999)+s('22K',r.goldRate)+s('18K',r.gold18k)+s('Silver 999',r.silverRate999);
  }).catch(function(){});}
- loadRates();setInterval(loadRates,60000);
+ /* rate strip ek hi jagah se load hota hai */
  // Wishlist folder: top icon + save in phone
- var KEY='anmol-wishlist-v1',wish=[];
+ var KEY='anmol-wishlist-v2',wish=[];
  try{wish=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
  var btn=document.createElement('button');btn.className='wish-top';btn.type='button';
  btn.setAttribute('aria-label','Wishlist');
  btn.innerHTML='♡<b hidden>0</b>';
  document.querySelector('.top-actions').prepend(btn);
  var wishOn=false;
- function name(card){var n=card.querySelector('.item-name');return n?n.textContent.trim():''}
+ function name(card){if(card.dataset.wishKey)return card.dataset.wishKey;var n=card.querySelector('.item-name');return n?n.textContent.trim():''}
  function paint(){
   var b=btn.querySelector('b');b.textContent=wish.length;b.hidden=!wish.length;
   btn.classList.toggle('on',wishOn);
@@ -1178,8 +1153,11 @@
  var count=document.createElement('div');count.className='detail-count';
  sheet.appendChild(count);
  function cards(){return Array.prototype.filter.call(document.querySelectorAll('.card'),function(c){return c.style.display!=='none'})}
- function cur(){var t=document.getElementById('detail-title').textContent.trim();
-  return cards().findIndex(function(c){var n=c.querySelector('.item-name');return n&&n.textContent.trim()===t})}
+ function cur(){var list=cards(),k=window.__currentWishKey;
+  var byKey=list.findIndex(function(c){return k&&c.dataset.wishKey===k});
+  if(byKey>-1)return byKey;
+  var t=document.getElementById('detail-title').textContent.trim();
+  return list.findIndex(function(c){var n=c.querySelector('.item-name');return n&&n.textContent.trim()===t})}
  function paint(){var i=cur();count.textContent=(i+1)+'/'+cards().length}
  new MutationObserver(paint).observe(document.getElementById('detail-title'),{childList:true});
  function go(dir){var i=cur(),list=cards(),n=i+dir;
@@ -1200,14 +1178,19 @@
 .live-strip{background:#fff6df!important;color:#5c4310!important;border:1px solid #d9b45c}
 .live-strip b{color:#7a1220!important}
 .detail-image{touch-action:pan-y;will-change:transform}
+.detail-image img{transition:transform .25s ease}
+.detail-image.zoomed img{transform:scale(2)}
 </style>
 <script>
 (function(){
  var img=document.getElementById('detail-image'),sheet=document.querySelector('.modal-sheet');
  var sx=0,sy=0,dx=0,dy=0,drag=false;
  function cards(){return Array.prototype.filter.call(document.querySelectorAll('.card'),function(c){return c.style.display!=='none'})}
- function cur(){var t=document.getElementById('detail-title').textContent.trim();
-  return cards().findIndex(function(c){var n=c.querySelector('.item-name');return n&&n.textContent.trim()===t})}
+ function cur(){var list=cards(),k=window.__currentWishKey;
+  var byKey=list.findIndex(function(c){return k&&c.dataset.wishKey===k});
+  if(byKey>-1)return byKey;
+  var t=document.getElementById('detail-title').textContent.trim();
+  return list.findIndex(function(c){var n=c.querySelector('.item-name');return n&&n.textContent.trim()===t})}
  img.addEventListener('touchstart',function(e){e.stopPropagation();
   sx=e.touches[0].clientX;sy=e.touches[0].clientY;dx=0;dy=0;drag=true;
   img.style.transition='none';},{capture:true,passive:true});
@@ -1216,7 +1199,10 @@
   if(Math.abs(dx)>=Math.abs(dy))img.style.transform='translateX('+dx+'px)';
   else img.style.transform='translateY('+(dy*0.6)+'px)';
  },{capture:true,passive:true});
+ var lastTap=0;
+ img.addEventListener('dblclick',function(){img.classList.toggle('zoomed')});
  img.addEventListener('touchend',function(e){e.stopPropagation();drag=false;
+  if(Math.abs(dx)<10&&Math.abs(dy)<10){var now=Date.now();if(now-lastTap<320){img.classList.toggle('zoomed');lastTap=0;img.style.transform='translate(0,0)';return}lastTap=now}
   var horiz=Math.abs(dx)>=Math.abs(dy),dist=horiz?dx:dy,dir=dist<0?1:-1;
   var i=cur(),list=cards(),n=i+dir;
   var th=document.querySelectorAll('#detail-thumbs .detail-thumb-button');
@@ -1225,7 +1211,7 @@
   img.style.transition='transform .28s ease';
   if(Math.abs(dist)>55&&(photoMove||(n>=0&&n<list.length))){
    img.style.transform=horiz?('translateX('+(-dir*100)+'%)'):('translateY('+(-dir*60)+'%)');
-   setTimeout(function(){if(photoMove){th[ai+dir].click()}else{list[n].click();sheet.scrollTop=0}
+   setTimeout(function(){img.classList.remove('zoomed');if(photoMove){th[ai+dir].click()}else{list[n].click();sheet.scrollTop=0}
     img.style.transition='none';
     img.style.transform=horiz?('translateX('+(dir*100)+'%)'):('translateY('+(dir*60)+'%)');
     requestAnimationFrame(function(){requestAnimationFrame(function(){
